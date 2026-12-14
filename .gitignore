@@ -1,0 +1,14 @@
+# Secrets
+.env*
+!.env.example
+.dev.vars
+*.pem
+*.key
+
+# OS
+.DS_Store
+
+# Scenarios
+*.zip
+.leetops/
+out/
