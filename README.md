@@ -7,8 +7,8 @@ Community troubleshooting scenarios for [LeetOps](https://github.com/leetops). E
 ## Planned scenario layout
 
 ```
-scenarios/<id>-<slug>/
-├── scenario.yaml    # metadata, checks, hints and root cause
+scenarios/<slug>/
+├── scenario.yaml    # metadata, checks, hints and root cause question
 ├── brief.md         # incident brief shown to the player
 ├── Dockerfile       # environment
 ├── break.sh         # introduces the fault
@@ -23,4 +23,10 @@ scenarios/<id>-<slug>/
 - It must not need privileged containers or host networking.
 - It must not contain real credentials or customer data.
 
-Scenario briefs and postmortems are written in Spanish. Code and documentation are written in English.
+The folder name (slug) identifies the scenario. Its number is assigned when it is published.
+
+Everything is written in English first: briefs, hints, postmortems, code and documentation. Spanish translations come later.
+
+## Licence
+
+Code is under the [MIT licence](LICENSE). Briefs, hints and postmortems are under [CC BY 4.0](LICENSE-CONTENT).
