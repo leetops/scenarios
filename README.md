@@ -35,7 +35,7 @@ scenarios/<slug>/
 
 The folder name (slug) identifies the scenario. Its number is assigned when it is published, and never changes.
 
-`leetops new <slug>` creates a folder that already works, and `leetops test <folder>` checks it.
+To write your own, read [CONTRIBUTING](CONTRIBUTING.md).
 
 ## Rules for a scenario
 
@@ -43,7 +43,11 @@ The folder name (slug) identifies the scenario. Its number is assigned when it i
 - It must be deterministic and work without external services.
 - It must not need privileged containers or host networking.
 - It must not contain real credentials or customer data.
-- It is in English: briefs, hints, postmortems, code and documentation. Spanish translations come later.
+- It is in English: briefs, hints, postmortems, code and documentation. A Spanish translation is optional, in files that end in `.es.md` and `.es.yaml`.
+
+## How it is published
+
+Every merge to `main` runs the publish workflow. It builds and signs the images that changed, assigns the numbers of the new scenarios, and publishes the JSON files that the CLI and the web read. The numbers are kept in `ids.json`, on the `published` branch, and are never changed or reused.
 
 ## Licence
 
