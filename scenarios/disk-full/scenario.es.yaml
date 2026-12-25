@@ -1,0 +1,14 @@
+title: Disco lleno
+checks:
+  - Se pueden guardar pedidos
+  - Casi todo el disco de datos está libre
+  - No se perdió ningún pedido
+hints:
+  - Compara lo que dice df del disco con lo que encuentra du en sus archivos.
+  - Un archivo borrado conserva su espacio mientras un proceso lo tenga abierto.
+  - lsof +L1 muestra los archivos abiertos que ya no tienen nombre.
+root_cause:
+  deleted-log: Un proceso todavía tiene abierto un registro borrado
+  no-inodes: El disco no tiene inodos libres
+  old-backup: Una copia de seguridad antigua llena el disco
+  small-disk: Los pedidos ya no caben en el disco

@@ -1,0 +1,14 @@
+title: Siempre es el DNS
+checks:
+  - La tienda muestra el menú
+  - La tienda sigue encontrando la base de datos por su nombre
+  - El DNS interno sigue respondiendo
+hints:
+  - Lee el error de la tienda y averigua a qué dirección lleva el nombre.
+  - dig pregunta al servidor DNS. Los programas siguen el orden de /etc/nsswitch.conf, igual que getent hosts.
+  - Compara dig +short db.harbor.internal con getent hosts db.harbor.internal.
+root_cause:
+  database-stopped: La base de datos está detenida
+  dns-server-down: El servidor DNS está caído
+  stale-hosts-entry: Una entrada antigua en /etc/hosts
+  wrong-dns-record: El registro DNS tiene la dirección equivocada

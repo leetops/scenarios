@@ -1,0 +1,12 @@
+title: Certificado caducado
+checks:
+  - La tienda responde en el puerto 443
+  - Los clientes confían en la conexión
+hints:
+  - Mira las fechas del certificado que envía el servidor, con openssl s_client y openssl x509 -noout -dates.
+  - Ahora mira las fechas del certificado guardado en /etc/harbor/tls. ¿Son las mismas?
+root_cause:
+  never-renewed: Nadie renovó el certificado
+  not-reloaded: Nginx no cargó el certificado renovado
+  unknown-authority: Los clientes no conocen la autoridad
+  wrong-clock: El reloj del servidor está mal
