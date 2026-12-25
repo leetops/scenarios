@@ -125,10 +125,7 @@ func generate(folders []*scenario.Folder, out string, images imageSource) (map[s
 		if err != nil {
 			return nil, err
 		}
-		p := &scenario.Published{
-			ID: id, Slug: f.Slug, Image: image, Manifest: *f.Manifest,
-			Brief: f.Brief, Postmortem: f.Postmortem, Languages: []string{"en"},
-		}
+		p := scenario.Publish(f, id, image)
 		if err := p.Validate(); err != nil {
 			return nil, fmt.Errorf("%s: %w", f.Slug, err)
 		}

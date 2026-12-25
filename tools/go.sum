@@ -1,4 +1,4 @@
-github.com/leetops/cli v0.0.0-20261225002409-56031cfb913e h1:FvAKve1wcGYaSF2IM7F9CkxVENL7OOSDJm0mI87CTRo=
-github.com/leetops/cli v0.0.0-20261225002409-56031cfb913e/go.mod h1:8+3wYurysmFsxHnywdvWT7VqBZxDWTvFCZV8oVfvLIE=
+github.com/leetops/cli v0.0.0-20261225003815-331cbe7a3e46 h1:jAAAH88/SHBAI8Kw9vyJM+uMNTmlKwBdOdh1NMsxu6c=
+github.com/leetops/cli v0.0.0-20261225003815-331cbe7a3e46/go.mod h1:8+3wYurysmFsxHnywdvWT7VqBZxDWTvFCZV8oVfvLIE=
 go.yaml.in/yaml/v3 v3.0.6 h1:zcDfvjXEqTQmpjniUBLc91xYJMB2c4QOFxEF/LCEckM=
 go.yaml.in/yaml/v3 v3.0.6/go.mod h1:HVTZu1O7/Vkt2N+BFy8Zza+lnLsABggaTM2ZpNIGuKg=

@@ -1,0 +1,12 @@
+title: 502 Bad Gateway
+checks:
+  - La tienda responde en el puerto 80
+  - Las visitas siguen pasando por Nginx
+hints:
+  - Un 502 significa que Nginx está vivo y que quien está detrás no respondió. Su registro de errores dice a quién intentó llegar.
+  - Compara esa dirección con los puertos abiertos, por ejemplo con ss -ltnp.
+root_cause:
+  app-stopped: La aplicación está detenida
+  app-too-slow: La aplicación tarda demasiado en responder
+  nginx-stopped: Nginx está detenido
+  wrong-upstream-port: Nginx envía las peticiones al puerto equivocado
