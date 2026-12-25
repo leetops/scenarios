@@ -1,0 +1,29 @@
+schema_version: 1
+title: It’s always DNS
+category: networking
+difficulty: medium
+estimated_minutes: 15
+ports: [8080]
+
+checks:
+  - name: The shop shows the menu
+    http: { port: 8080, path: /, status: 200, contains: Espresso }
+  - name: The shop still finds the database by its name
+    exec:
+      command: [grep, -Eq, '^host *= *db\.harbor\.internal$', /etc/shop.conf]
+  - name: The internal DNS still answers
+    exec:
+      command: [sh, -c, 'test "$(dig +short +time=2 +tries=1 @127.0.0.1 db.harbor.internal)" = 127.0.0.20']
+
+hints:
+  - Read the error of the shop, then find out which address the name leads to.
+  - dig asks the DNS server. Programs follow the order in /etc/nsswitch.conf, like getent hosts does.
+  - Compare dig +short db.harbor.internal with getent hosts db.harbor.internal.
+
+root_cause:
+  options:
+    database-stopped: The database is stopped
+    dns-server-down: The DNS server is down
+    stale-hosts-entry: An old entry in /etc/hosts
+    wrong-dns-record: The DNS record has the wrong address
+  answer: stale-hosts-entry
