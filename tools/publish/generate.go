@@ -17,7 +17,13 @@ import (
 
 // launch gives the first numbers to the scenarios of the first release, in
 // this order. Later ones are numbered by name within each publication.
-var launch = []string{"nginx-wont-start"}
+var launch = []string{
+	"nginx-wont-start",
+	"disk-full",
+	"its-always-dns",
+	"bad-gateway",
+	"expired-certificate",
+}
 
 var digestPattern = regexp.MustCompile(`^sha256:[0-9a-f]{64}$`)
 
