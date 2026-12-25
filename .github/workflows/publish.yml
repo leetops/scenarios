@@ -1,0 +1,90 @@
+name: Publish
+
+on:
+  push:
+    branches: [main]
+    paths: ["scenarios/**", "base/**", "tools/**", ".github/workflows/publish.yml"]
+  workflow_dispatch:
+
+permissions: {}
+
+# One at a time, so that two merges never receive the same number.
+concurrency:
+  group: publish
+  cancel-in-progress: false
+
+jobs:
+  images:
+    runs-on: ubuntu-latest
+    timeout-minutes: 90
+    permissions:
+      contents: write # the published branch
+      packages: write # the images
+      id-token: write # the signatures
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: main
+          fetch-depth: 0
+      - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
+        with:
+          go-version-file: tools/go.mod
+          cache: false
+      - uses: docker/setup-qemu-action@99012661954931238ded8c8b007157a8430204e1 # v4.4.0
+      - uses: docker/setup-buildx-action@f87e5991a6d7451dcb8d9637bfbc97413f497069 # v4.4.1
+      - uses: sigstore/cosign-installer@881c63bd87e38389154debd8331404ce7ca8a3ab # v4.1.4
+        with:
+          cosign-release: v3.1.7
+      - name: Read the previous publication
+        id: previous
+        run: |
+          if git ls-remote --exit-code --heads origin published > /dev/null; then
+            git worktree add out origin/published
+            commit=$(git -C out log -1 --format=%B | sed -n 's/^Source: //p')
+            [[ $commit =~ ^[0-9a-f]{40}$ ]]
+            echo "commit=$commit" >> "$GITHUB_OUTPUT"
+          else
+            git worktree add --orphan -b published out
+          fi
+      - name: Build and push the images that changed
+        env:
+          TOKEN: ${{ github.token }}
+          PREVIOUS: ${{ steps.previous.outputs.commit }}
+        run: |
+          echo "$TOKEN" | docker login ghcr.io --username "$GITHUB_ACTOR" --password-stdin
+          tools/images.sh ghcr.io/leetops "$PREVIOUS" "$RUNNER_TEMP/digests.json"
+      - name: Sign the images
+        run: |
+          jq --raw-output 'to_entries[] | "ghcr.io/leetops/\(.key)@\(.value)"' "$RUNNER_TEMP/digests.json" |
+            while read -r image; do cosign sign --yes "$image"; done
+      - name: Generate the JSON files
+        run: go run -C tools ./publish -digests "$RUNNER_TEMP/digests.json"
+      - name: Save the publication
+        run: |
+          cd out
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add --all
+          git commit --allow-empty --message "chore: publish" --message "Source: $(git -C .. rev-parse HEAD)"
+          git push origin HEAD:published
+          rm .git
+      - uses: actions/upload-pages-artifact@184611a949513b20f61dfa428290541c8711cfdf # v5.0.1
+        with:
+          path: out
+
+  pages:
+    needs: images
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      pages: write
+      id-token: write
+    environment:
+      name: github-pages
+    steps:
+      - uses: actions/deploy-pages@368f82528645a54fb793d4d04e342629a3f51346 # v5.0.1
+      - name: Build the web again
+        env:
+          HOOK: ${{ secrets.WEB_DEPLOY_HOOK }}
+        run: |
+          if [ -n "$HOOK" ]; then curl --fail --silent --show-error --request POST "$HOOK" > /dev/null; fi
