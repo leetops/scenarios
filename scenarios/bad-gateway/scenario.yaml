@@ -1,0 +1,25 @@
+schema_version: 1
+title: 502 Bad Gateway
+category: web
+difficulty: medium
+estimated_minutes: 10
+ports: [80]
+
+checks:
+  - name: The shop answers on port 80
+    http: { port: 80, path: /, status: 200, contains: Harbor Coffee }
+  - name: Visitors still go through Nginx
+    exec:
+      command: [sh, -c, 'curl -sI -m 3 http://127.0.0.1/ | grep -qi "^server: nginx"']
+
+hints:
+  - A 502 means that Nginx is alive and that whoever is behind it did not answer. Its error log says who it tried to reach.
+  - Compare that address with the ports that are open, for example with ss -ltnp.
+
+root_cause:
+  options:
+    app-stopped: The application is stopped
+    app-too-slow: The application takes too long to answer
+    nginx-stopped: Nginx is stopped
+    wrong-upstream-port: Nginx sends the requests to the wrong port
+  answer: wrong-upstream-port
