@@ -15,8 +15,20 @@ func main() {
 	out := flag.String("out", "../out", "folder of the generated files, with the previous ones")
 	digests := flag.String("digests", "", "JSON file with the digest of each new image, by slug")
 	local := flag.Bool("local", false, "build the images on this computer and use them")
+	list := flag.Bool("list", false, "only check the scenarios and print their names")
 	flag.Parse()
 
+	if *list {
+		scenarios, err := load(*folders)
+		if err != nil {
+			fmt.Fprintln(os.Stderr, err)
+			os.Exit(1)
+		}
+		for _, s := range scenarios {
+			fmt.Println(s.Slug)
+		}
+		return
+	}
 	if err := run(*folders, *out, *digests, *local); err != nil {
 		fmt.Fprintln(os.Stderr, err)
 		os.Exit(1)
