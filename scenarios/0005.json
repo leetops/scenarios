@@ -1,0 +1,78 @@
+{
+  "id": "0005",
+  "slug": "expired-certificate",
+  "image": "ghcr.io/leetops/expired-certificate@sha256:1562fe2232b6043a75022c1783548800c9f999eb0f160d1211bf57ee1294c88d",
+  "schema_version": 1,
+  "title": "Expired certificate",
+  "category": "security",
+  "difficulty": "easy",
+  "estimated_minutes": 10,
+  "ports": [
+    443
+  ],
+  "checks": [
+    {
+      "name": "The shop answers on port 443",
+      "tcp": {
+        "port": 443
+      }
+    },
+    {
+      "name": "Clients trust the connection",
+      "exec": {
+        "command": [
+          "curl",
+          "--silent",
+          "--fail",
+          "--max-time",
+          "3",
+          "--cacert",
+          "/etc/harbor/ca.crt",
+          "--resolve",
+          "shop.harbor.internal:443:127.0.0.1",
+          "https://shop.harbor.internal/"
+        ]
+      }
+    }
+  ],
+  "hints": [
+    "Look at the dates of the certificate that the server sends, with openssl s_client and openssl x509 -noout -dates.",
+    "Now look at the dates of the certificate saved in /etc/harbor/tls. Are they the same?"
+  ],
+  "root_cause": {
+    "options": {
+      "never-renewed": "Nobody renewed the certificate",
+      "not-reloaded": "Nginx did not load the renewed certificate",
+      "unknown-authority": "Clients do not know the authority",
+      "wrong-clock": "The clock of the server is wrong"
+    },
+    "answer": "not-reloaded"
+  },
+  "brief": "Since this morning, no client trusts `https://shop.harbor.internal`: they all say that the certificate has expired. The site itself is up.\n\nCertificates are renewed by a job every night, and its log in `/var/log/harbor` has no errors. Make clients trust the shop again. The internal authority is in `/etc/harbor/ca.crt`.",
+  "postmortem": "**What happened.** The nightly job renewed the certificate and saved it in `/etc/harbor/tls`, but nobody told Nginx. A web server reads its certificates when it starts or reloads, so it kept sending the old one until it expired.\n\n**How to see it.** The certificate on disk and the one that the server sends are different things. Compare them:\n\n```\nopenssl x509 -noout -dates -in /etc/harbor/tls/shop.crt\nopenssl s_client -connect 127.0.0.1:443 </dev/null | openssl x509 -noout -dates\n```\n\n**The fix.** Load the new certificate without closing connections: `service nginx reload`.\n\n**Prevention.** Make the renewal job reload the server when it finishes. Watch the certificate that clients receive, not the file on disk, and set an alert some weeks before it expires.",
+  "languages": [
+    "en",
+    "es"
+  ],
+  "translations": {
+    "es": {
+      "title": "Certificado caducado",
+      "checks": [
+        "La tienda responde en el puerto 443",
+        "Los clientes confían en la conexión"
+      ],
+      "hints": [
+        "Mira las fechas del certificado que envía el servidor, con openssl s_client y openssl x509 -noout -dates.",
+        "Ahora mira las fechas del certificado guardado en /etc/harbor/tls. ¿Son las mismas?"
+      ],
+      "root_cause": {
+        "never-renewed": "Nadie renovó el certificado",
+        "not-reloaded": "Nginx no cargó el certificado renovado",
+        "unknown-authority": "Los clientes no conocen la autoridad",
+        "wrong-clock": "El reloj del servidor está mal"
+      },
+      "brief": "Desde esta mañana, ningún cliente confía en `https://shop.harbor.internal`: todos dicen que el certificado ha caducado. El sitio funciona.\n\nUn proceso renueva los certificados cada noche, y su registro en `/var/log/harbor` no tiene errores. Haz que los clientes vuelvan a confiar en la tienda. La autoridad interna está en `/etc/harbor/ca.crt`.",
+      "postmortem": "**Qué pasó.** El proceso nocturno renovó el certificado y lo guardó en `/etc/harbor/tls`, pero nadie avisó a Nginx. Un servidor web lee sus certificados cuando arranca o se recarga, así que siguió enviando el antiguo hasta que caducó.\n\n**Cómo verlo.** El certificado del disco y el que envía el servidor son cosas distintas. Compáralos:\n\n```\nopenssl x509 -noout -dates -in /etc/harbor/tls/shop.crt\nopenssl s_client -connect 127.0.0.1:443 </dev/null | openssl x509 -noout -dates\n```\n\n**La solución.** Carga el certificado nuevo sin cerrar conexiones: `service nginx reload`.\n\n**Prevención.** Haz que el proceso de renovación recargue el servidor al terminar. Vigila el certificado que reciben los clientes, no el archivo del disco, y crea una alerta algunas semanas antes de que caduque."
+    }
+  }
+}

@@ -1,0 +1,88 @@
+{
+  "id": "0003",
+  "slug": "its-always-dns",
+  "image": "ghcr.io/leetops/its-always-dns@sha256:b8a95a65a3b75735a011ba269c716f1409c2f0600c3bd534e51aac9411e717a4",
+  "schema_version": 1,
+  "title": "It’s always DNS",
+  "category": "networking",
+  "difficulty": "medium",
+  "estimated_minutes": 15,
+  "ports": [
+    8080
+  ],
+  "checks": [
+    {
+      "name": "The shop shows the menu",
+      "http": {
+        "port": 8080,
+        "path": "/",
+        "status": 200,
+        "contains": "Espresso"
+      }
+    },
+    {
+      "name": "The shop still finds the database by its name",
+      "exec": {
+        "command": [
+          "grep",
+          "-Eq",
+          "^host *= *db\\.harbor\\.internal$",
+          "/etc/shop.conf"
+        ]
+      }
+    },
+    {
+      "name": "The internal DNS still answers",
+      "exec": {
+        "command": [
+          "sh",
+          "-c",
+          "test \"$(dig +short +time=2 +tries=1 @127.0.0.1 db.harbor.internal)\" = 127.0.0.20"
+        ]
+      }
+    }
+  ],
+  "hints": [
+    "Read the error of the shop, then find out which address the name leads to.",
+    "dig asks the DNS server. Programs follow the order in /etc/nsswitch.conf, like getent hosts does.",
+    "Compare dig +short db.harbor.internal with getent hosts db.harbor.internal."
+  ],
+  "root_cause": {
+    "options": {
+      "database-stopped": "The database is stopped",
+      "dns-server-down": "The DNS server is down",
+      "stale-hosts-entry": "An old entry in /etc/hosts",
+      "wrong-dns-record": "The DNS record has the wrong address"
+    },
+    "answer": "stale-hosts-entry"
+  },
+  "brief": "The database of Harbor Coffee moved to a new server last night. The team updated the internal DNS and the other services follow the new address, but the shop cannot reach the database.\n\nThe database team says that everything is fine on their side. Bring the menu back, and keep the shop using the name `db.harbor.internal`, because the database will move again.",
+  "postmortem": "**What happened.** During an earlier migration someone added `db.harbor.internal` to `/etc/hosts` with a fixed address, and the entry stayed there. When the database moved, the DNS had the new address, but this machine kept using the old one.\n\n**Why DNS looked fine.** `dig` asks the DNS server and ignores `/etc/hosts`. Programs use the order in `/etc/nsswitch.conf`, where `files` comes before `dns`. `getent hosts` follows the same order as the programs, so it showed the old address.\n\n**The fix.** Remove the entry from `/etc/hosts`. In a container that file is mounted, so an editor that replaces the file, like `sed -i`, fails: write the content in place instead.\n\n**Prevention.** Do not use `/etc/hosts` for temporary changes, or manage it with the same tool as the rest of the machine, so that old entries disappear. Lower the TTL of the record before a migration instead.",
+  "languages": [
+    "en",
+    "es"
+  ],
+  "translations": {
+    "es": {
+      "title": "Siempre es el DNS",
+      "checks": [
+        "La tienda muestra el menú",
+        "La tienda sigue encontrando la base de datos por su nombre",
+        "El DNS interno sigue respondiendo"
+      ],
+      "hints": [
+        "Lee el error de la tienda y averigua a qué dirección lleva el nombre.",
+        "dig pregunta al servidor DNS. Los programas siguen el orden de /etc/nsswitch.conf, igual que getent hosts.",
+        "Compara dig +short db.harbor.internal con getent hosts db.harbor.internal."
+      ],
+      "root_cause": {
+        "database-stopped": "La base de datos está detenida",
+        "dns-server-down": "El servidor DNS está caído",
+        "stale-hosts-entry": "Una entrada antigua en /etc/hosts",
+        "wrong-dns-record": "El registro DNS tiene la dirección equivocada"
+      },
+      "brief": "La base de datos de Harbor Coffee se mudó anoche a un servidor nuevo. El equipo actualizó el DNS interno y los demás servicios usan la dirección nueva, pero la tienda no llega a la base de datos.\n\nEl equipo de la base de datos dice que por su lado todo está bien. Recupera el menú, y deja que la tienda siga usando el nombre `db.harbor.internal`, porque la base de datos volverá a mudarse.",
+      "postmortem": "**Qué pasó.** En una migración anterior alguien añadió `db.harbor.internal` a `/etc/hosts` con una dirección fija, y la entrada se quedó allí. Cuando la base de datos se mudó, el DNS tenía la dirección nueva, pero esta máquina siguió usando la antigua.\n\n**Por qué el DNS parecía estar bien.** `dig` pregunta al servidor DNS e ignora `/etc/hosts`. Los programas usan el orden de `/etc/nsswitch.conf`, donde `files` va antes que `dns`. `getent hosts` sigue el mismo orden que los programas, por eso mostraba la dirección antigua.\n\n**La solución.** Quita la entrada de `/etc/hosts`. En un contenedor ese archivo está montado, así que un editor que lo reemplaza, como `sed -i`, falla: escribe el contenido en el mismo archivo.\n\n**Prevención.** No uses `/etc/hosts` para cambios temporales, o gestiónalo con la misma herramienta que el resto de la máquina, para que las entradas antiguas desaparezcan. Antes de una migración, es mejor bajar el TTL del registro."
+    }
+  }
+}

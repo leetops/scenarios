@@ -1,0 +1,87 @@
+{
+  "id": "0002",
+  "slug": "disk-full",
+  "image": "ghcr.io/leetops/disk-full@sha256:f59e13ba9ad813a27be77e4e7907d60a32e82abe50f827c8d248dd8065f53ea5",
+  "schema_version": 1,
+  "title": "Disk full",
+  "category": "linux",
+  "difficulty": "medium",
+  "estimated_minutes": 15,
+  "ports": [
+    8080
+  ],
+  "checks": [
+    {
+      "name": "Orders can be saved",
+      "http": {
+        "port": 8080,
+        "path": "/health",
+        "status": 200
+      }
+    },
+    {
+      "name": "Most of the data disk is free",
+      "exec": {
+        "command": [
+          "sh",
+          "-c",
+          "test \"$(df --output=pcent /dev/shm | tail -n 1 | tr -dc 0-9)\" -lt 50"
+        ]
+      }
+    },
+    {
+      "name": "No order was lost",
+      "exec": {
+        "command": [
+          "grep",
+          "-q",
+          "^1003,Mei,61.20$",
+          "/dev/shm/orders/orders.csv"
+        ]
+      }
+    }
+  ],
+  "hints": [
+    "Compare what df says about the disk with what du finds in its files.",
+    "A deleted file keeps its space while a process has it open.",
+    "lsof +L1 lists the open files that no longer have a name."
+  ],
+  "root_cause": {
+    "options": {
+      "deleted-log": "A process still holds a deleted log",
+      "no-inodes": "The disk has no free inodes",
+      "old-backup": "An old backup fills the disk",
+      "small-disk": "The orders no longer fit on the disk"
+    },
+    "answer": "deleted-log"
+  },
+  "brief": "The order service stopped saving orders: the data disk, `/dev/shm`, is full. A colleague found a huge log there, deleted it and went to lunch.\n\nThe disk is still full. Make the service save orders again, without losing the ones it already has.",
+  "postmortem": "**What happened.** The log of the order service grew until it filled the data disk. Deleting it removed its name, but the service still had the file open, so the system kept its content and its space.\n\n**How to see it.** `df` reported a full disk while `du` found almost nothing. `lsof +L1` lists the open files without a name, with the process that holds them.\n\n**The fix.** Close the file by restarting the service: `service orders restart`. If it cannot be restarted, empty the file through the process: `truncate -s 0 /proc/<pid>/fd/<number>`.\n\n**Prevention.** Rotate the logs with a size limit, and set an alert before the disk is full. To make room in an emergency, empty a log that is in use instead of deleting it.",
+  "languages": [
+    "en",
+    "es"
+  ],
+  "translations": {
+    "es": {
+      "title": "Disco lleno",
+      "checks": [
+        "Se pueden guardar pedidos",
+        "Casi todo el disco de datos está libre",
+        "No se perdió ningún pedido"
+      ],
+      "hints": [
+        "Compara lo que dice df del disco con lo que encuentra du en sus archivos.",
+        "Un archivo borrado conserva su espacio mientras un proceso lo tenga abierto.",
+        "lsof +L1 muestra los archivos abiertos que ya no tienen nombre."
+      ],
+      "root_cause": {
+        "deleted-log": "Un proceso todavía tiene abierto un registro borrado",
+        "no-inodes": "El disco no tiene inodos libres",
+        "old-backup": "Una copia de seguridad antigua llena el disco",
+        "small-disk": "Los pedidos ya no caben en el disco"
+      },
+      "brief": "El servicio de pedidos dejó de guardar pedidos: el disco de datos, `/dev/shm`, está lleno. Una persona del equipo encontró allí un registro enorme, lo borró y se fue a comer.\n\nEl disco sigue lleno. Haz que el servicio guarde pedidos otra vez, sin perder los que ya tiene.",
+      "postmortem": "**Qué pasó.** El registro del servicio de pedidos creció hasta llenar el disco de datos. Al borrarlo desapareció su nombre, pero el servicio seguía con el archivo abierto, así que el sistema conservó su contenido y su espacio.\n\n**Cómo verlo.** `df` mostraba un disco lleno y `du` no encontraba casi nada. `lsof +L1` muestra los archivos abiertos sin nombre y el proceso que los tiene.\n\n**La solución.** Cierra el archivo reiniciando el servicio: `service orders restart`. Si no se puede reiniciar, vacía el archivo a través del proceso: `truncate -s 0 /proc/<pid>/fd/<número>`.\n\n**Prevención.** Rota los registros con un límite de tamaño y crea una alerta antes de que el disco se llene. Si necesitas espacio con urgencia, vacía el registro en uso en lugar de borrarlo."
+    }
+  }
+}

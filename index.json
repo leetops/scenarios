@@ -1,0 +1,79 @@
+{
+  "scenarios": [
+    {
+      "id": "0001",
+      "slug": "nginx-wont-start",
+      "title": "Nginx won’t start",
+      "category": "linux",
+      "difficulty": "easy",
+      "estimated_minutes": 10,
+      "languages": [
+        "en",
+        "es"
+      ],
+      "titles": {
+        "es": "Nginx no arranca"
+      }
+    },
+    {
+      "id": "0002",
+      "slug": "disk-full",
+      "title": "Disk full",
+      "category": "linux",
+      "difficulty": "medium",
+      "estimated_minutes": 15,
+      "languages": [
+        "en",
+        "es"
+      ],
+      "titles": {
+        "es": "Disco lleno"
+      }
+    },
+    {
+      "id": "0003",
+      "slug": "its-always-dns",
+      "title": "It’s always DNS",
+      "category": "networking",
+      "difficulty": "medium",
+      "estimated_minutes": 15,
+      "languages": [
+        "en",
+        "es"
+      ],
+      "titles": {
+        "es": "Siempre es el DNS"
+      }
+    },
+    {
+      "id": "0004",
+      "slug": "bad-gateway",
+      "title": "502 Bad Gateway",
+      "category": "web",
+      "difficulty": "medium",
+      "estimated_minutes": 10,
+      "languages": [
+        "en",
+        "es"
+      ],
+      "titles": {
+        "es": "502 Bad Gateway"
+      }
+    },
+    {
+      "id": "0005",
+      "slug": "expired-certificate",
+      "title": "Expired certificate",
+      "category": "security",
+      "difficulty": "easy",
+      "estimated_minutes": 10,
+      "languages": [
+        "en",
+        "es"
+      ],
+      "titles": {
+        "es": "Certificado caducado"
+      }
+    }
+  ]
+}

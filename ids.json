@@ -1,0 +1,7 @@
+{
+  "bad-gateway": "0004",
+  "disk-full": "0002",
+  "expired-certificate": "0005",
+  "its-always-dns": "0003",
+  "nginx-wont-start": "0001"
+}

@@ -1,0 +1,72 @@
+{
+  "id": "0001",
+  "slug": "nginx-wont-start",
+  "image": "ghcr.io/leetops/nginx-wont-start@sha256:c56946bba04ba32f0349b4a5aed8260ded9dbb609e1f74e2f85a02793345f37f",
+  "schema_version": 1,
+  "title": "Nginx won’t start",
+  "category": "linux",
+  "difficulty": "easy",
+  "estimated_minutes": 10,
+  "ports": [
+    80
+  ],
+  "checks": [
+    {
+      "name": "Nginx is running",
+      "exec": {
+        "command": [
+          "pgrep",
+          "-x",
+          "nginx"
+        ]
+      }
+    },
+    {
+      "name": "Home page returns 200",
+      "http": {
+        "port": 80,
+        "path": "/",
+        "status": 200,
+        "contains": "Harbor Coffee"
+      }
+    }
+  ],
+  "hints": [
+    "Nginx can test its own configuration without starting.",
+    "Look at the line in the error, and at the one before it."
+  ],
+  "root_cause": {
+    "options": {
+      "bad-configuration": "Bad configuration",
+      "missing-permissions": "Missing permissions",
+      "port-in-use": "Port already in use"
+    },
+    "answer": "bad-configuration"
+  },
+  "brief": "It is 03:12. Someone changed the configuration before leaving, and the home page of Harbor Coffee stopped responding.\n\nThe service will not come back up. Get the home page working again.",
+  "postmortem": "**What happened.** A change in `/etc/nginx/sites-available/harbor.conf` removed the semicolon after `root /srv/www`. Nginx read the next line as part of the same directive, found too many arguments and refused to start.\n\n**Why the error looked wrong.** Nginx reports the line where the directive ends, not the one where it starts. The missing semicolon was one line above.\n\n**The fix.** Put the semicolon back, check it with `nginx -t` and start the service with `service nginx start`.\n\n**Why it went down.** A running Nginx keeps its old configuration when a reload fails, but a restart stops the service first. The mistake only hurts when nobody tests it before.\n\n**Prevention.** Run `nginx -t` before every reload or restart, and prefer `reload` to `restart`. Better still, let the deploy do both and stop when the test fails.",
+  "languages": [
+    "en",
+    "es"
+  ],
+  "translations": {
+    "es": {
+      "title": "Nginx no arranca",
+      "checks": [
+        "Nginx está en marcha",
+        "La página de inicio devuelve 200"
+      ],
+      "hints": [
+        "Nginx puede probar su propia configuración sin arrancar.",
+        "Mira la línea del error, y también la anterior."
+      ],
+      "root_cause": {
+        "bad-configuration": "Configuración incorrecta",
+        "missing-permissions": "Faltan permisos",
+        "port-in-use": "El puerto ya está en uso"
+      },
+      "brief": "Son las 03:12. Alguien cambió la configuración antes de irse y la página de Harbor Coffee dejó de responder.\n\nEl servicio no vuelve a levantarse. Haz que la página de inicio funcione otra vez.",
+      "postmortem": "**Qué pasó.** Un cambio en `/etc/nginx/sites-available/harbor.conf` quitó el punto y coma después de `root /srv/www`. Nginx leyó la línea siguiente como parte de la misma directiva, encontró demasiados argumentos y no quiso arrancar.\n\n**Por qué el error parecía otro.** Nginx muestra la línea donde termina la directiva, no donde empieza. El punto y coma que faltaba estaba una línea antes.\n\n**La solución.** Vuelve a poner el punto y coma, compruébalo con `nginx -t` e inicia el servicio con `service nginx start`.\n\n**Por qué se cayó.** Si una recarga falla, un Nginx en marcha conserva la configuración anterior. Un reinicio, en cambio, primero detiene el servicio. El error solo hace daño si nadie lo prueba antes.\n\n**Prevención.** Ejecuta `nginx -t` antes de cada recarga o reinicio, y prefiere `reload` a `restart`. Mejor aún: que el despliegue haga las dos cosas y se detenga si la prueba falla."
+    }
+  }
+}
