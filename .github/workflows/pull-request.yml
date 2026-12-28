@@ -1,0 +1,116 @@
+name: Pull request
+
+on:
+  pull_request:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: pull-request-${{ github.event.pull_request.number }}
+  cancel-in-progress: true
+
+env:
+  # Branches of this repository belong to maintainers. Forks belong to others.
+  MAINTAINER: ${{ github.event.pull_request.head.repo.full_name == github.repository }}
+
+jobs:
+  # Runs nothing from the pull request of an outside contributor.
+  format:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    outputs:
+      slugs: ${{ steps.check.outputs.slugs }}
+    steps:
+      - name: Check out the pull request
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          path: proposal
+          fetch-depth: 0
+          persist-credentials: false
+      - name: Check out the tools
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          path: trusted
+          ref: ${{ env.MAINTAINER == 'true' && github.sha || github.event.pull_request.base.sha }}
+          persist-credentials: false
+      - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
+        with:
+          go-version-file: trusted/tools/go.mod
+          cache: false
+      - name: Check the changes and the format
+        id: check
+        env:
+          BASE: ${{ github.event.pull_request.base.sha }}
+        run: |
+          git -C proposal diff --name-status --no-renames -z "$BASE...HEAD" > "$RUNNER_TEMP/changes"
+          slugs=$(go run -C trusted/tools ./check -root "$GITHUB_WORKSPACE/proposal" -maintainer="$MAINTAINER" < "$RUNNER_TEMP/changes")
+          echo "slugs=$slugs" >> "$GITHUB_OUTPUT"
+      - name: Look for secrets
+        run: |
+          docker run --rm --network none --volume "$GITHUB_WORKSPACE/proposal:/proposal:ro" \
+            aquasec/trivy@sha256:6c905f47039ccead7e05e9c452b9a880e02d5a410d7eb6b70fa71fd9f7f54a36 \
+            filesystem --scanners secret --offline-scan --skip-version-check --exit-code 1 --skip-dirs /proposal/.git /proposal
+
+  tools:
+    needs: format
+    if: github.event.pull_request.head.repo.full_name == github.repository
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
+        with:
+          go-version-file: tools/go.mod
+          cache-dependency-path: tools/go.sum
+      - run: go vet ./... && go test ./...
+        working-directory: tools
+
+  # Broken when it starts, solved after solution.sh, twice.
+  contract:
+    needs: format
+    if: needs.format.outputs.slugs != '[]'
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    strategy:
+      fail-fast: false
+      matrix:
+        slug: ${{ fromJSON(needs.format.outputs.slugs) }}
+    steps:
+      - name: Check out the pull request
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          path: proposal
+          persist-credentials: false
+      - name: Check out the tools and the base image
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          path: trusted
+          ref: ${{ env.MAINTAINER == 'true' && github.sha || github.event.pull_request.base.sha }}
+          persist-credentials: false
+      - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
+        with:
+          go-version-file: trusted/tools/go.mod
+          cache: false
+      - name: Build the CLI and the base image
+        run: |
+          go build -C trusted/tools -o "$RUNNER_TEMP/leetops" github.com/leetops/cli/cmd/leetops
+          docker build --quiet --tag ghcr.io/leetops/base-linux:1 trusted/base/linux
+      - name: Test the scenario
+        env:
+          SLUG: ${{ matrix.slug }}
+        run: '"$RUNNER_TEMP/leetops" test "proposal/scenarios/$SLUG"'
+      # Only informs: most findings come from the distribution, not the author.
+      - name: Scan the image for known vulnerabilities
+        env:
+          SLUG: ${{ matrix.slug }}
+        run: |
+          mkdir "$RUNNER_TEMP/scan"
+          docker build --quiet --tag scan "proposal/scenarios/$SLUG"
+          docker save --output "$RUNNER_TEMP/scan/image.tar" scan
+          docker run --rm --volume "$RUNNER_TEMP/scan:/scan:ro" \
+            aquasec/trivy@sha256:6c905f47039ccead7e05e9c452b9a880e02d5a410d7eb6b70fa71fd9f7f54a36 \
+            image --input /scan/image.tar --scanners vuln --severity CRITICAL --ignore-unfixed --skip-version-check ||
+            echo "::warning::the image could not be scanned"

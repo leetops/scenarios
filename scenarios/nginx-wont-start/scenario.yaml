@@ -1,0 +1,24 @@
+schema_version: 1
+title: Nginx won’t start
+category: linux
+difficulty: easy
+estimated_minutes: 10
+ports: [80]
+
+checks:
+  - name: Nginx is running
+    exec:
+      command: [pgrep, -x, nginx]
+  - name: Home page returns 200
+    http: { port: 80, path: /, status: 200, contains: Harbor Coffee }
+
+hints:
+  - Nginx can test its own configuration without starting.
+  - Look at the line in the error, and at the one before it.
+
+root_cause:
+  options:
+    port-in-use: Port already in use
+    bad-configuration: Bad configuration
+    missing-permissions: Missing permissions
+  answer: bad-configuration

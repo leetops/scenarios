@@ -1,0 +1,11 @@
+title: Nginx no arranca
+checks:
+  - Nginx está en marcha
+  - La página de inicio devuelve 200
+hints:
+  - Nginx puede probar su propia configuración sin arrancar.
+  - Mira la línea del error, y también la anterior.
+root_cause:
+  port-in-use: El puerto ya está en uso
+  bad-configuration: Configuración incorrecta
+  missing-permissions: Faltan permisos

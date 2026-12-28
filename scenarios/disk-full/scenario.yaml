@@ -1,0 +1,29 @@
+schema_version: 1
+title: Disk full
+category: linux
+difficulty: medium
+estimated_minutes: 15
+ports: [8080]
+
+checks:
+  - name: Orders can be saved
+    http: { port: 8080, path: /health, status: 200 }
+  - name: Most of the data disk is free
+    exec:
+      command: [sh, -c, 'test "$(df --output=pcent /dev/shm | tail -n 1 | tr -dc 0-9)" -lt 50']
+  - name: No order was lost
+    exec:
+      command: [grep, -q, '^1003,Mei,61.20$', /dev/shm/orders/orders.csv]
+
+hints:
+  - Compare what df says about the disk with what du finds in its files.
+  - A deleted file keeps its space while a process has it open.
+  - lsof +L1 lists the open files that no longer have a name.
+
+root_cause:
+  options:
+    deleted-log: A process still holds a deleted log
+    no-inodes: The disk has no free inodes
+    old-backup: An old backup fills the disk
+    small-disk: The orders no longer fit on the disk
+  answer: deleted-log

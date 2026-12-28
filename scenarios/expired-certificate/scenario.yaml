@@ -1,0 +1,35 @@
+schema_version: 1
+title: Expired certificate
+category: security
+difficulty: easy
+estimated_minutes: 10
+ports: [443]
+
+checks:
+  - name: The shop answers on port 443
+    tcp: { port: 443 }
+  - name: Clients trust the connection
+    exec:
+      command:
+        - curl
+        - --silent
+        - --fail
+        - --max-time
+        - "3"
+        - --cacert
+        - /etc/harbor/ca.crt
+        - --resolve
+        - shop.harbor.internal:443:127.0.0.1
+        - https://shop.harbor.internal/
+
+hints:
+  - Look at the dates of the certificate that the server sends, with openssl s_client and openssl x509 -noout -dates.
+  - Now look at the dates of the certificate saved in /etc/harbor/tls. Are they the same?
+
+root_cause:
+  options:
+    never-renewed: Nobody renewed the certificate
+    not-reloaded: Nginx did not load the renewed certificate
+    unknown-authority: Clients do not know the authority
+    wrong-clock: The clock of the server is wrong
+  answer: not-reloaded
