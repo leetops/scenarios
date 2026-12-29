@@ -46,26 +46,48 @@ func load(dir string) ([]*scenario.Folder, error) {
 	return folders, errors.Join(errs...)
 }
 
-// imageSource returns the image of a scenario.
-type imageSource func(slug, id string) (string, error)
+// clusterFile keeps the image of the cluster, for the publications that do not
+// change it.
+const clusterFile = "cluster.json"
 
-func localImages(slug, _ string) (string, error) { return scenario.LocalImage(slug), nil }
+type cluster struct {
+	Image string `json:"image"`
+}
+
+// imageSource finds the images of the scenarios.
+type imageSource struct {
+	scenario func(slug, id string) (string, error)
+	cluster  string
+}
+
+var localImages = imageSource{
+	scenario: func(slug, _ string) (string, error) { return scenario.LocalImage(slug), nil },
+	cluster:  scenario.ClusterImage,
+}
 
 // publishedImages uses the new digests, and keeps the image of the previous
 // publication for the other scenarios.
-func publishedImages(out, digestFile string) (imageSource, error) {
+func publishedImages(out, digestFile string) (images imageSource, err error) {
 	digests := make(map[string]string)
 	if digestFile != "" {
 		if err := readJSON(digestFile, &digests); err != nil {
-			return nil, err
+			return images, err
 		}
 	}
-	return func(slug, id string) (string, error) {
+	var last cluster
+	if err := readJSON(filepath.Join(out, clusterFile), &last); err != nil && !errors.Is(err, fs.ErrNotExist) {
+		return images, err
+	}
+	images.cluster = last.Image
+	if digest, ok := digests["base/cluster"]; ok {
+		images.cluster = "ghcr.io/leetops/base-kubernetes@" + digest
+	}
+	images.scenario = func(slug, id string) (string, error) {
 		if digest, ok := digests[slug]; ok {
 			if !digestPattern.MatchString(digest) {
 				return "", fmt.Errorf("%s: %q is not a digest", slug, digest)
 			}
-			return "ghcr.io/leetops/" + slug + "@" + digest, nil
+			return "ghcr.io/leetops/scenarios@" + digest, nil
 		}
 		var previous scenario.Published
 		err := readJSON(filepath.Join(out, "scenarios", id+".json"), &previous)
@@ -73,7 +95,8 @@ func publishedImages(out, digestFile string) (imageSource, error) {
 			return "", fmt.Errorf("%s: there is no digest for a new scenario", slug)
 		}
 		return previous.Image, err
-	}, nil
+	}
+	return images, nil
 }
 
 // assign gives the next numbers to the new scenarios. Numbers are never changed
@@ -118,14 +141,20 @@ func generate(folders []*scenario.Folder, out string, images imageSource) (map[s
 	}
 
 	values := map[string]any{"ids.json": ids}
+	if images.cluster != "" && images.cluster != scenario.ClusterImage {
+		values[clusterFile] = cluster{images.cluster}
+	}
 	index := scenario.Index{Scenarios: []scenario.Entry{}}
 	for _, f := range folders {
 		id := ids[f.Slug]
-		image, err := images(f.Slug, id)
+		image, err := images.scenario(f.Slug, id)
 		if err != nil {
 			return nil, err
 		}
 		p := scenario.Publish(f, id, image)
+		if p.ClusterImage != "" {
+			p.ClusterImage = images.cluster
+		}
 		if err := p.Validate(); err != nil {
 			return nil, fmt.Errorf("%s: %w", f.Slug, err)
 		}

@@ -83,8 +83,38 @@ func TestPublishTwice(t *testing.T) {
 	if data, err = os.ReadFile(filepath.Join(out, "scenarios", "0001.json")); err != nil { //nolint:gosec // test files
 		t.Fatal(err)
 	}
-	if p, err := scenario.ParsePublished(data); err != nil || p.Image != "ghcr.io/leetops/nginx-wont-start@"+digest {
+	if p, err := scenario.ParsePublished(data); err != nil || p.Image != "ghcr.io/leetops/scenarios@"+digest {
 		t.Errorf("unexpected scenario: %+v, %v", p, err)
+	}
+}
+
+// The cluster stays the same until its image changes.
+func TestCluster(t *testing.T) {
+	in, out := folders(t, "nginx-wont-start"), t.TempDir()
+	if err := os.CopyFS(filepath.Join(in, "crash-loop"), os.DirFS("../../scenarios/crash-loop")); err != nil {
+		t.Fatal(err)
+	}
+	digests := func(cluster string) string {
+		return write(t, filepath.Join(t.TempDir(), "d.json"), `{"nginx-wont-start":"`+digest+`","crash-loop":"`+digest+`"`+cluster+`}`)
+	}
+	if err := run(in, out, digests(""), false); err == nil || !strings.Contains(err.Error(), "cluster_image") {
+		t.Fatalf("without a cluster: got %v", err)
+	}
+	first, second := "sha256:"+strings.Repeat("b", 64), "sha256:"+strings.Repeat("c", 64)
+	for _, tc := range []struct{ digests, want string }{
+		{digests(`,"base/cluster":"` + first + `"`), first},
+		{"", first},
+		{digests(`,"base/cluster":"` + second + `"`), second},
+	} {
+		if err := run(in, out, tc.digests, false); err != nil {
+			t.Fatal(err)
+		}
+		for id, want := range map[string]string{"0001": "", "0002": "ghcr.io/leetops/base-kubernetes@" + tc.want} {
+			var p scenario.Published
+			if err := readJSON(filepath.Join(out, "scenarios", id+".json"), &p); err != nil || p.ClusterImage != want {
+				t.Errorf("%s: got %q, %v", id, p.ClusterImage, err)
+			}
+		}
 	}
 }
 

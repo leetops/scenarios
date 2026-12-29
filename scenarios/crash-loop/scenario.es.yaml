@@ -1,0 +1,13 @@
+title: CrashLoopBackOff
+checks:
+  - El servicio de pagos responde, con su base de datos configurada
+  - Los dos pods están listos
+hints:
+  - kubectl get pods muestra qué pods se reinician. CrashLoopBackOff es solo la espera entre dos intentos, no el motivo.
+  - "`kubectl logs deployment/payments` muestra lo último que dijo el programa antes de terminar."
+  - "Compara el nombre que sale en el log con `kubectl get configmap payments-settings --output yaml`. Cuando lo corrijas, `kubectl rollout restart deployment/payments` inicia pods nuevos."
+root_cause:
+  missing-setting: El programa no encuentra un ajuste que necesita
+  out-of-memory: Kubernetes termina el programa porque usa demasiada memoria
+  failing-probe: La readiness probe pide una ruta que no existe
+  database-down: La base de datos no acepta conexiones

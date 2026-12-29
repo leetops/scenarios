@@ -2,7 +2,7 @@ module github.com/leetops/scenarios/tools
 
 go 1.27.5
 
-require github.com/leetops/cli v0.0.0-20261225005329-510c1f12031f
+require github.com/leetops/cli v0.0.0-20261229143314-b712ec293ba3
 
 require (
 	filippo.io/edwards25519 v1.2.0 // indirect

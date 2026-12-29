@@ -1,0 +1,9 @@
+node-name: node-1
+snapshotter: native
+disable: [traefik, metrics-server, servicelb, local-storage]
+disable-cloud-controller: true
+disable-helm-controller: true
+kube-apiserver-arg:
+  - admission-control-config-file=/etc/leetops/admission.yaml
+kubelet-arg:
+  - fail-cgroupv1=false

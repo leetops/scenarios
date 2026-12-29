@@ -24,7 +24,7 @@ jobs:
       - name: Build the CLI and the base image
         run: |
           go build -C tools -o "$RUNNER_TEMP/leetops" github.com/leetops/cli/cmd/leetops
-          docker build --quiet --pull --tag ghcr.io/leetops/base-linux:1 base/linux
+          tools/bases.sh kubernetes
       - name: Test every scenario
         run: |
           failed=0

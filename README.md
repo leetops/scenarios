@@ -2,16 +2,20 @@
 
 Community troubleshooting scenarios for [LeetOps](https://github.com/leetops). Each one is a small, reproducible incident packaged as a Docker image, played locally with the [LeetOps CLI](https://github.com/leetops/cli).
 
-> **Status:** pre-beta, under active development on the `beta` branch. Nothing is published yet, and the format may change before the first release.
+> **Status:** pre-beta, under active development on the `beta` branch. The first five scenarios are published. The format may change before the first release.
 
-## Play them on your computer
+## Play them
 
-It needs Docker, Go 1.27.5 or later and the [CLI](https://github.com/leetops/cli#install).
+Install the [CLI](https://github.com/leetops/cli#install), then run `leetops list` and `leetops start 0001`. It downloads the published scenarios.
+
+## Build them on your computer
+
+To play a scenario that you are writing or changing, build the catalog from this repository. It needs Docker, Go 1.27.5 or later and the CLI.
 
 ```sh
 git clone --branch beta https://github.com/leetops/scenarios.git
 cd scenarios
-docker build --tag ghcr.io/leetops/base-linux:1 base/linux
+tools/bases.sh kubernetes
 go run -C tools ./publish -local
 export LEETOPS_CATALOG="$PWD/out"
 
@@ -19,7 +23,7 @@ leetops list
 leetops start 0001
 ```
 
-The third command builds every scenario and writes the catalog to `out/`. Run it again after a change.
+`go run` builds every scenario and writes the catalog to `out/`. Run it again after a change. To go back to the published scenarios, run `unset LEETOPS_CATALOG`.
 
 ## Layout of a scenario
 
