@@ -1,6 +1,7 @@
 #!/usr/bin/env bash
 # Builds and pushes the images that changed since the last publication, and
-# writes their digests.
+# writes their digests. All the scenarios share one package, because GitHub
+# creates every package as private and only a person can make it public.
 #
 # Usage: images.sh <registry> <previous commit, or ""> <digests file>
 set -euo pipefail
@@ -46,7 +47,7 @@ fi
 for slug in $slugs; do
     if $base_changed || changed "scenarios/$slug"; then
         echo "publishing $slug"
-        digest=$(push "$slug" "$commit" "scenarios/$slug")
+        digest=$(push scenarios "$slug-$commit" "scenarios/$slug")
         add "$slug" "$digest"
     fi
 done

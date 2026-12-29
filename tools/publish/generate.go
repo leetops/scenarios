@@ -65,7 +65,7 @@ func publishedImages(out, digestFile string) (imageSource, error) {
 			if !digestPattern.MatchString(digest) {
 				return "", fmt.Errorf("%s: %q is not a digest", slug, digest)
 			}
-			return "ghcr.io/leetops/" + slug + "@" + digest, nil
+			return "ghcr.io/leetops/scenarios@" + digest, nil
 		}
 		var previous scenario.Published
 		err := readJSON(filepath.Join(out, "scenarios", id+".json"), &previous)

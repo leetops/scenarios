@@ -83,7 +83,7 @@ func TestPublishTwice(t *testing.T) {
 	if data, err = os.ReadFile(filepath.Join(out, "scenarios", "0001.json")); err != nil { //nolint:gosec // test files
 		t.Fatal(err)
 	}
-	if p, err := scenario.ParsePublished(data); err != nil || p.Image != "ghcr.io/leetops/nginx-wont-start@"+digest {
+	if p, err := scenario.ParsePublished(data); err != nil || p.Image != "ghcr.io/leetops/scenarios@"+digest {
 		t.Errorf("unexpected scenario: %+v, %v", p, err)
 	}
 }
