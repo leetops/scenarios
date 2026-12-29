@@ -1,0 +1,14 @@
+title: Los pagos están congelados
+checks:
+  - Se pueden pagar pedidos
+  - La tienda sigue conectada
+  - No se perdió ningún pedido
+hints:
+  - pg_stat_activity muestra qué hace cada sesión y qué está esperando.
+  - "SELECT pid, usename, state, pg_blocking_pids(pid) FROM pg_stat_activity WHERE datname = 'shop' dice quién bloquea a quién."
+  - La sesión que bloquea a las demás no está haciendo nada. pg_terminate_backend(pid) termina una sola sesión y deshace su transacción abierta.
+root_cause:
+  missing-index: La tabla no tiene un índice para los pagos
+  open-transaction: Una sesión dejó una transacción abierta
+  too-many-connections: La base de datos no tiene conexiones libres
+  deadlock: Dos sesiones se esperan entre sí

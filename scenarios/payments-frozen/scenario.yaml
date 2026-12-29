@@ -1,0 +1,29 @@
+schema_version: 1
+title: Payments are frozen
+category: databases
+difficulty: medium
+estimated_minutes: 15
+
+checks:
+  - name: Orders can be paid
+    exec:
+      command: [env, PGOPTIONS=-c lock_timeout=2s, psql, --no-psqlrc, --command, "BEGIN; UPDATE orders SET status = status; ROLLBACK"]
+  - name: The checkout is still connected
+    exec:
+      command: [sh, -c, "psql -XtAc \"SELECT count(*) FROM pg_stat_activity WHERE usename = 'checkout'\" | grep -qx 1"]
+  - name: No order was lost
+    exec:
+      command: [sh, -c, 'psql -XtAc "SELECT count(*), sum(total) FROM orders" | grep -qxF "4|111.60"']
+
+hints:
+  - pg_stat_activity shows what every session is doing, and what it waits for.
+  - "SELECT pid, usename, state, pg_blocking_pids(pid) FROM pg_stat_activity WHERE datname = 'shop' tells who blocks whom."
+  - The session that blocks the others does nothing. pg_terminate_backend(pid) ends one session and undoes its open transaction.
+
+root_cause:
+  options:
+    missing-index: The table has no index for the payments
+    open-transaction: A session left a transaction open
+    too-many-connections: The database has no free connections
+    deadlock: Two sessions wait for each other
+  answer: open-transaction
