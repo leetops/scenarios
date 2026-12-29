@@ -84,7 +84,7 @@ jobs:
         with:
           path: proposal
           persist-credentials: false
-      - name: Check out the tools and the base image
+      - name: Check out the tools and the base images
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           path: trusted
@@ -94,10 +94,12 @@ jobs:
         with:
           go-version-file: trusted/tools/go.mod
           cache: false
-      - name: Build the CLI and the base image
+      - name: Build the CLI and the base images
+        env:
+          SLUG: ${{ matrix.slug }}
         run: |
           go build -C trusted/tools -o "$RUNNER_TEMP/leetops" github.com/leetops/cli/cmd/leetops
-          docker build --quiet --tag ghcr.io/leetops/base-linux:1 trusted/base/linux
+          trusted/tools/bases.sh "$(sed -n 's/^environment: //p' "proposal/scenarios/$SLUG/scenario.yaml")"
       - name: Test the scenario
         env:
           SLUG: ${{ matrix.slug }}

@@ -66,7 +66,7 @@ func run(folders, out, digestFile string, local bool) error {
 }
 
 func build(dir, slug string) error {
-	image, err := localImages(slug, "")
+	image, err := localImages.scenario(slug, "")
 	if err != nil {
 		return err
 	}

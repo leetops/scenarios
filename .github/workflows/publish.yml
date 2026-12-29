@@ -55,18 +55,23 @@ jobs:
           tools/images.sh ghcr.io/leetops "$PREVIOUS" "$RUNNER_TEMP/digests.json"
       - name: Sign the images
         run: |
-          jq --raw-output 'to_entries[] | "ghcr.io/leetops/\(if .key == "base-linux" then .key else "scenarios" end)@\(.value)"' "$RUNNER_TEMP/digests.json" |
-            while read -r image; do cosign sign --yes "$image"; done
+          jq --raw-output '{"base/linux": "base-linux", "base/kubernetes": "base-kubernetes", "base/cluster": "base-kubernetes"} as $bases
+            | to_entries[] | "\($bases[.key] // "scenarios") \(.value)"' "$RUNNER_TEMP/digests.json" > "$RUNNER_TEMP/images"
+          while read -r package digest; do cosign sign --yes "ghcr.io/leetops/$package@$digest"; done < "$RUNNER_TEMP/images"
       - name: Check that everyone can download the images
         run: |
-          jq --raw-output 'del(."base-linux")[]' "$RUNNER_TEMP/digests.json" | while read -r digest; do
-            token=$(curl --silent --show-error "https://ghcr.io/token?service=ghcr.io&scope=repository:leetops/scenarios:pull" | jq --raw-output '.token // ""')
+          private=
+          while read -r package digest; do
+            token=$(curl --silent --show-error "https://ghcr.io/token?service=ghcr.io&scope=repository:leetops/$package:pull" | jq --raw-output '.token // ""')
             if ! curl --fail --silent --show-error --output /dev/null --header "Authorization: Bearer $token" \
-              --header "Accept: application/vnd.oci.image.index.v1+json" "https://ghcr.io/v2/leetops/scenarios/manifests/$digest"; then
-              echo "::error::The package is not public. Change it once in https://github.com/orgs/leetops/packages/container/scenarios/settings and run this workflow again."
-              exit 1
+              --header "Accept: application/vnd.oci.image.index.v1+json" "https://ghcr.io/v2/leetops/$package/manifests/$digest"; then
+              private+=" $package"
             fi
+          done < "$RUNNER_TEMP/images"
+          for package in $(tr ' ' '\n' <<< "$private" | sort --unique); do
+            echo "::error::The package $package is not public. Change it once in https://github.com/orgs/leetops/packages/container/$package/settings and run this workflow again."
           done
+          [[ -z $private ]]
       - name: Generate the JSON files
         run: go run -C tools ./publish -digests "$RUNNER_TEMP/digests.json"
       - name: Save the publication

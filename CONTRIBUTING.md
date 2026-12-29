@@ -4,7 +4,7 @@ A good scenario is a small incident that could happen at work, with one root cau
 
 ## Before you start
 
-- Install Docker, Go and the [CLI](https://github.com/leetops/cli#install), and build the base image: `docker build --tag ghcr.io/leetops/base-linux:1 base/linux`.
+- Install Docker, Go and the [CLI](https://github.com/leetops/cli#install), and build the base images: `tools/bases.sh`, or `tools/bases.sh kubernetes` to work with Kubernetes.
 - Play one or two of the existing scenarios.
 
 ## Write it
@@ -27,6 +27,16 @@ Do not write a number or an image name: both are assigned when the scenario is p
 
 A Spanish translation is welcome but optional. It needs `scenario.es.yaml`, `brief.es.md` and `postmortem.es.md`. Look at `scenarios/nginx-wont-start` for the format.
 
+## Kubernetes
+
+Copy `scenarios/crash-loop` instead of using `leetops new`. These scenarios have `schema_version: 2`, `environment: kubernetes` and a `manifests/` folder. LeetOps starts a real cluster of one node, and the player works in another container with `kubectl`.
+
+- The `Dockerfile` starts from `ghcr.io/leetops/base-kubernetes:1` and copies `manifests` to `/manifests`. `leetops start` applies those files and deletes them.
+- Everything goes in the `default` namespace, with the role `admin` in it. The cluster refuses privileged pods, host paths and anything outside that namespace.
+- The images in the cluster are `busybox:1.38` and `nginx:1.31.11-alpine`. Do not use other ones, except when an image that cannot be downloaded is the incident.
+- `exec` checks run next to the player, with the same `kubectl`. To reach an application with an `http` check, use a `NodePort` service and list its port in `ports`.
+- Use small memory limits. The whole cluster has 1 GB.
+
 ## Checks and hints
 
 - A check says what must work, not why it fails.
@@ -40,7 +50,7 @@ The pull request check applies these rules:
 
 - The scenario fails when it starts and passes after `solution.sh`, twice.
 - It works with the limits of the CLI: no privileges, 512 MB of memory, 1 CPU, 256 processes and a 64 MB `/dev/shm`.
-- Base images: `ghcr.io/leetops/base-linux`, or an official `debian`, `python`, `node`, `nginx`, `postgres` or `redis` image with a tag.
+- Base images: `ghcr.io/leetops/base-linux`, `ghcr.io/leetops/base-kubernetes`, or an official `debian`, `python`, `node`, `nginx`, `postgres` or `redis` image with a tag.
 - The Dockerfile uses only `FROM`, `RUN`, `COPY`, `ENV`, `WORKDIR`, `USER`, `EXPOSE`, `CMD` and `ENTRYPOINT`, without `RUN` options, heredocs or parser directives.
 - Text files only, up to 50 files and 1 MB. Every file is either in the table above or copied by the Dockerfile.
 

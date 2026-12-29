@@ -11,7 +11,6 @@ registry=$1
 previous=$2
 digests=$3
 platforms=${PLATFORMS:-linux/amd64,linux/arm64}
-base=$registry/base-linux:1
 commit=$(git rev-parse HEAD)
 metadata=$(mktemp)
 trap 'rm -f "$metadata"' EXIT
@@ -37,15 +36,28 @@ slugs=$(go run -C tools ./publish -list)
 echo '{}' > "$digests"
 add() { jq --arg name "$1" --arg digest "$2" '.[$name] = $digest' "$digests" > "$metadata" && cat "$metadata" > "$digests"; }
 
-base_changed=false
+# The slash keeps the names of the base images apart from the scenarios.
+all=false
+kubernetes=false
 if changed base/linux; then
-    echo "publishing $base"
-    base_changed=true
+    echo "publishing base/linux"
+    all=true
     digest=$(push base-linux 1 base/linux)
-    add base-linux "$digest"
+    add base/linux "$digest"
+fi
+if $all || changed base/kubernetes; then
+    echo "publishing base/kubernetes"
+    kubernetes=true
+    digest=$(push base-kubernetes 1 base/kubernetes)
+    add base/kubernetes "$digest"
+fi
+if changed base/cluster; then
+    echo "publishing base/cluster"
+    digest=$(push base-kubernetes cluster-1 base/cluster)
+    add base/cluster "$digest"
 fi
 for slug in $slugs; do
-    if $base_changed || changed "scenarios/$slug"; then
+    if $all || changed "scenarios/$slug" || { $kubernetes && grep -q '^environment: kubernetes$' "scenarios/$slug/scenario.yaml"; }; then
         echo "publishing $slug"
         digest=$(push scenarios "$slug-$commit" "scenarios/$slug")
         add "$slug" "$digest"

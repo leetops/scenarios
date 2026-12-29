@@ -15,7 +15,7 @@ To play a scenario that you are writing or changing, build the catalog from this
 ```sh
 git clone --branch beta https://github.com/leetops/scenarios.git
 cd scenarios
-docker build --tag ghcr.io/leetops/base-linux:1 base/linux
+tools/bases.sh kubernetes
 go run -C tools ./publish -local
 export LEETOPS_CATALOG="$PWD/out"
 

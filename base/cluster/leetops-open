@@ -1,0 +1,42 @@
+#!/bin/sh
+# Waits for the cluster and prints the kubeconfig of the player. The same user
+# applies the files of the author, so Kubernetes refuses whatever goes beyond
+# the default namespace.
+set -e
+user=system:serviceaccount:default:player
+retry() { until "$@" >/dev/null 2>&1; do sleep 0.3; done; }
+
+retry kubectl get node node-1
+kubectl wait --for=condition=Ready node/node-1 --timeout=60s >/dev/null
+# Pods cannot be created before this account exists.
+retry kubectl get serviceaccount default
+
+kubectl create serviceaccount player >/dev/null
+kubectl create rolebinding player --clusterrole=admin --serviceaccount=default:player >/dev/null
+kubectl create clusterrole look --verb=get,list,watch --resource=nodes,namespaces >/dev/null
+kubectl create clusterrolebinding player --clusterrole=look --serviceaccount=default:player >/dev/null
+# Kubernetes fills the admin role some seconds after it starts.
+retry kubectl auth can-i create deployments --as="$user"
+
+authority=$(kubectl config view --raw --output=jsonpath='{.clusters[0].cluster.certificate-authority-data}')
+token=$(kubectl create token player --duration=720h)
+cat <<END
+apiVersion: v1
+kind: Config
+current-context: leetops
+clusters:
+  - name: leetops
+    cluster:
+      server: https://127.0.0.1:6443
+      certificate-authority-data: $authority
+users:
+  - name: player
+    user:
+      token: $token
+contexts:
+  - name: leetops
+    context:
+      cluster: leetops
+      user: player
+      namespace: default
+END
