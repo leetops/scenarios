@@ -1,0 +1,78 @@
+{
+  "id": "0006",
+  "slug": "crash-loop",
+  "image": "ghcr.io/leetops/scenarios@sha256:6c837d81b3ab43d9a4ace3dea0e14a2882f5eaf6ab5329dc07f40ac20b05d49f",
+  "cluster_image": "ghcr.io/leetops/base-kubernetes@sha256:8e4ccbb24d60f8904b782b0b3ec813f0777881486fb59120480902525c805427",
+  "schema_version": 2,
+  "title": "CrashLoopBackOff",
+  "category": "kubernetes",
+  "difficulty": "easy",
+  "estimated_minutes": 15,
+  "environment": "kubernetes",
+  "ports": [
+    30080
+  ],
+  "checks": [
+    {
+      "name": "The payments service answers, with its database configured",
+      "http": {
+        "port": 30080,
+        "path": "/health",
+        "status": 200,
+        "contains": "uses postgres://payments-db:5432/shop"
+      }
+    },
+    {
+      "name": "The two pods are ready",
+      "exec": {
+        "command": [
+          "sh",
+          "-c",
+          "test \"$(kubectl get deployment payments --output jsonpath=\"{.status.updatedReplicas} {.status.readyReplicas} {.spec.replicas}\")\" = \"2 2 2\""
+        ]
+      }
+    }
+  ],
+  "hints": [
+    "kubectl get pods shows which pods restart. CrashLoopBackOff is only the wait between two attempts, not the reason.",
+    "`kubectl logs deployment/payments` shows the last thing that the program said before it ended.",
+    "Compare the name in the log with `kubectl get configmap payments-settings --output yaml`. After you fix it, `kubectl rollout restart deployment/payments` starts new pods."
+  ],
+  "root_cause": {
+    "options": {
+      "database-down": "The database does not accept connections",
+      "failing-probe": "The readiness probe asks for a path that does not exist",
+      "missing-setting": "The program does not find a setting that it needs",
+      "out-of-memory": "Kubernetes ends the program because it uses too much memory"
+    },
+    "answer": "missing-setting"
+  },
+  "brief": "Version 2.4.0 of `payments` went out ten minutes ago, together with a tidy-up of its settings. Since then its pods start, stop and start again, and nobody can pay.\n\nYou have a real Kubernetes cluster and `kubectl`. Make the two pods of `payments` stay up and serve requests.",
+  "postmortem": "**What happened.** During the tidy-up, someone renamed `DATABASE_URL` to `DATABASE_URI` in the ConfigMap `payments-settings`. The program needs the first name, so it ended as soon as it started. Kubernetes started it again, each time after a longer wait. That wait is `CrashLoopBackOff`.\n\n**How to see it.** `CrashLoopBackOff` only says that the container keeps ending. The reason is in `kubectl logs`, and in `kubectl logs --previous` when the new attempt has not said anything yet. `kubectl describe pod` shows the exit code: 1 is an error of the program, and 137 with `OOMKilled` is a lack of memory.\n\n**The fix.** Give the setting its right name and run `kubectl rollout restart`. A running container does not read a ConfigMap again when it is used as environment variables.\n\n**Prevention.** Name the required settings one by one with `configMapKeyRef`, so that Kubernetes refuses to start a pod without them and says which one is missing. Add the ConfigMap to the same review and release as the code that reads it.",
+  "languages": [
+    "en",
+    "es"
+  ],
+  "translations": {
+    "es": {
+      "title": "CrashLoopBackOff",
+      "checks": [
+        "El servicio de pagos responde, con su base de datos configurada",
+        "Los dos pods están listos"
+      ],
+      "hints": [
+        "kubectl get pods muestra qué pods se reinician. CrashLoopBackOff es solo la espera entre dos intentos, no el motivo.",
+        "`kubectl logs deployment/payments` muestra lo último que dijo el programa antes de terminar.",
+        "Compara el nombre que sale en el log con `kubectl get configmap payments-settings --output yaml`. Cuando lo corrijas, `kubectl rollout restart deployment/payments` inicia pods nuevos."
+      ],
+      "root_cause": {
+        "database-down": "La base de datos no acepta conexiones",
+        "failing-probe": "La readiness probe pide una ruta que no existe",
+        "missing-setting": "El programa no encuentra un ajuste que necesita",
+        "out-of-memory": "Kubernetes termina el programa porque usa demasiada memoria"
+      },
+      "brief": "La versión 2.4.0 de `payments` salió hace diez minutos, junto con una limpieza de sus ajustes. Desde entonces sus pods arrancan, se detienen y vuelven a arrancar, y nadie puede pagar.\n\nTienes un clúster de Kubernetes real y `kubectl`. Haz que los dos pods de `payments` se mantengan en marcha y atiendan peticiones.",
+      "postmortem": "**Qué pasó.** Durante la limpieza, alguien cambió `DATABASE_URL` por `DATABASE_URI` en el ConfigMap `payments-settings`. El programa necesita el primer nombre, así que terminaba apenas arrancaba. Kubernetes lo volvía a iniciar, cada vez tras una espera más larga. Esa espera es `CrashLoopBackOff`.\n\n**Cómo verlo.** `CrashLoopBackOff` solo dice que el contenedor termina una y otra vez. El motivo está en `kubectl logs`, y en `kubectl logs --previous` cuando el intento nuevo todavía no dijo nada. `kubectl describe pod` muestra el código de salida: 1 es un error del programa, y 137 con `OOMKilled` es falta de memoria.\n\n**La solución.** Devuelve al ajuste su nombre correcto y ejecuta `kubectl rollout restart`. Un contenedor en marcha no vuelve a leer un ConfigMap que usa como variables de entorno.\n\n**Prevención.** Nombra los ajustes obligatorios uno por uno con `configMapKeyRef`, para que Kubernetes no inicie un pod sin ellos y diga cuál falta. Incluye el ConfigMap en la misma revisión y despliegue que el código que lo lee."
+    }
+  }
+}

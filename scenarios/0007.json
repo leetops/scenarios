@@ -1,0 +1,88 @@
+{
+  "id": "0007",
+  "slug": "payments-frozen",
+  "image": "ghcr.io/leetops/scenarios@sha256:21eb01466bbae5e1401dfd081d85182fc0aa15c6e753d6149f4acedbddf7050d",
+  "schema_version": 1,
+  "title": "Payments are frozen",
+  "category": "databases",
+  "difficulty": "medium",
+  "estimated_minutes": 15,
+  "checks": [
+    {
+      "name": "Orders can be paid",
+      "exec": {
+        "command": [
+          "env",
+          "PGOPTIONS=-c lock_timeout=2s",
+          "psql",
+          "--no-psqlrc",
+          "--command",
+          "BEGIN; UPDATE orders SET status = status; ROLLBACK"
+        ]
+      }
+    },
+    {
+      "name": "The checkout is still connected",
+      "exec": {
+        "command": [
+          "sh",
+          "-c",
+          "psql -XtAc \"SELECT count(*) FROM pg_stat_activity WHERE usename = 'checkout'\" | grep -qx 1"
+        ]
+      }
+    },
+    {
+      "name": "No order was lost",
+      "exec": {
+        "command": [
+          "sh",
+          "-c",
+          "psql -XtAc \"SELECT count(*), sum(total) FROM orders\" | grep -qxF \"4|111.60\""
+        ]
+      }
+    }
+  ],
+  "hints": [
+    "pg_stat_activity shows what every session is doing, and what it waits for.",
+    "SELECT pid, usename, state, pg_blocking_pids(pid) FROM pg_stat_activity WHERE datname = 'shop' tells who blocks whom.",
+    "The session that blocks the others does nothing. pg_terminate_backend(pid) ends one session and undoes its open transaction."
+  ],
+  "root_cause": {
+    "options": {
+      "deadlock": "Two sessions wait for each other",
+      "missing-index": "The table has no index for the payments",
+      "open-transaction": "A session left a transaction open",
+      "too-many-connections": "The database has no free connections"
+    },
+    "answer": "open-transaction"
+  },
+  "brief": "Since 02:00 nobody can pay. The `checkout` service sends the payment to PostgreSQL and waits forever. The database is running and still answers when you read the `orders` table.\n\nMake payments work again. Do not restart the database: the shop would lose its connection. Open it with `psql`.",
+  "postmortem": "**What happened.** The nightly report opened a transaction, updated every order and never finished it. PostgreSQL keeps the locks of a transaction until it ends, so each payment had to wait for the report. Reading does not need those locks, and that is why the database looked healthy.\n\n**How to see it.** In `pg_stat_activity`, `checkout` was waiting for a lock and `report` was `idle in transaction`. `pg_blocking_pids(pid)` gives the session that blocks another one.\n\n**The fix.** End only that session: `SELECT pg_terminate_backend(<pid>)`. Its changes are undone and the payments continue. Restarting the database also releases the lock, but it disconnects everyone.\n\n**Prevention.** Set `idle_in_transaction_session_timeout`, so that PostgreSQL ends these sessions by itself. Keep transactions short, and never wait for something external inside one.",
+  "languages": [
+    "en",
+    "es"
+  ],
+  "translations": {
+    "es": {
+      "title": "Los pagos están congelados",
+      "checks": [
+        "Se pueden pagar pedidos",
+        "La tienda sigue conectada",
+        "No se perdió ningún pedido"
+      ],
+      "hints": [
+        "pg_stat_activity muestra qué hace cada sesión y qué está esperando.",
+        "SELECT pid, usename, state, pg_blocking_pids(pid) FROM pg_stat_activity WHERE datname = 'shop' dice quién bloquea a quién.",
+        "La sesión que bloquea a las demás no está haciendo nada. pg_terminate_backend(pid) termina una sola sesión y deshace su transacción abierta."
+      ],
+      "root_cause": {
+        "deadlock": "Dos sesiones se esperan entre sí",
+        "missing-index": "La tabla no tiene un índice para los pagos",
+        "open-transaction": "Una sesión dejó una transacción abierta",
+        "too-many-connections": "La base de datos no tiene conexiones libres"
+      },
+      "brief": "Desde las 02:00 nadie puede pagar. El servicio `checkout` envía el pago a PostgreSQL y se queda esperando para siempre. La base de datos funciona y todavía responde cuando lees la tabla `orders`.\n\nHaz que los pagos funcionen otra vez. No reinicies la base de datos: la tienda perdería su conexión. Ábrela con `psql`.",
+      "postmortem": "**Qué pasó.** El reporte nocturno abrió una transacción, actualizó todos los pedidos y nunca la terminó. PostgreSQL conserva los bloqueos de una transacción hasta que termina, así que cada pago tenía que esperar al reporte. Leer no necesita esos bloqueos, y por eso la base de datos parecía sana.\n\n**Cómo verlo.** En `pg_stat_activity`, `checkout` esperaba un bloqueo y `report` estaba `idle in transaction`. `pg_blocking_pids(pid)` dice qué sesión bloquea a otra.\n\n**La solución.** Termina solo esa sesión: `SELECT pg_terminate_backend(<pid>)`. Sus cambios se deshacen y los pagos continúan. Reiniciar la base de datos también libera el bloqueo, pero desconecta a todos.\n\n**Prevención.** Configura `idle_in_transaction_session_timeout` para que PostgreSQL termine solo estas sesiones. Mantén cortas las transacciones y nunca esperes algo externo dentro de una."
+    }
+  }
+}

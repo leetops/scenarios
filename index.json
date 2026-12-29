@@ -74,6 +74,36 @@
       "titles": {
         "es": "Certificado caducado"
       }
+    },
+    {
+      "id": "0006",
+      "slug": "crash-loop",
+      "title": "CrashLoopBackOff",
+      "category": "kubernetes",
+      "difficulty": "easy",
+      "estimated_minutes": 15,
+      "languages": [
+        "en",
+        "es"
+      ],
+      "titles": {
+        "es": "CrashLoopBackOff"
+      }
+    },
+    {
+      "id": "0007",
+      "slug": "payments-frozen",
+      "title": "Payments are frozen",
+      "category": "databases",
+      "difficulty": "medium",
+      "estimated_minutes": 15,
+      "languages": [
+        "en",
+        "es"
+      ],
+      "titles": {
+        "es": "Los pagos están congelados"
+      }
     }
   ]
 }

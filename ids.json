@@ -1,7 +1,9 @@
 {
   "bad-gateway": "0004",
+  "crash-loop": "0006",
   "disk-full": "0002",
   "expired-certificate": "0005",
   "its-always-dns": "0003",
-  "nginx-wont-start": "0001"
+  "nginx-wont-start": "0001",
+  "payments-frozen": "0007"
 }
