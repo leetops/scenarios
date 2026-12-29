@@ -1,0 +1,65 @@
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: payments-settings
+data:
+  DATABASE_URI: postgres://payments-db:5432/shop
+  CURRENCY: USD
+---
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: payments-app
+data:
+  start.sh: |
+    echo "payments 2.4.0 is starting"
+    if [ -z "$DATABASE_URL" ]; then
+      echo "fatal: the setting DATABASE_URL is missing" >&2
+      exit 1
+    fi
+    mkdir -p /tmp/www
+    echo "payments 2.4.0 uses $DATABASE_URL" > /tmp/www/health
+    exec httpd -f -p 8080 -h /tmp/www
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: payments
+spec:
+  replicas: 2
+  selector:
+    matchLabels: {app: payments}
+  template:
+    metadata:
+      labels: {app: payments}
+    spec:
+      terminationGracePeriodSeconds: 1
+      containers:
+        - name: payments
+          image: busybox:1.38
+          command: [sh, /app/start.sh]
+          envFrom:
+            - configMapRef: {name: payments-settings}
+          ports:
+            - containerPort: 8080
+          readinessProbe:
+            httpGet: {path: /health, port: 8080}
+            periodSeconds: 2
+          resources:
+            requests: {cpu: 10m, memory: 16Mi}
+            limits: {memory: 32Mi}
+          volumeMounts:
+            - {name: app, mountPath: /app}
+      volumes:
+        - name: app
+          configMap: {name: payments-app}
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: payments
+spec:
+  type: NodePort
+  selector: {app: payments}
+  ports:
+    - {port: 80, targetPort: 8080, nodePort: 30080}

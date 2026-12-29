@@ -1,0 +1,31 @@
+schema_version: 2
+title: CrashLoopBackOff
+category: kubernetes
+difficulty: easy
+estimated_minutes: 15
+environment: kubernetes
+ports: [30080]
+
+checks:
+  - name: The payments service answers, with its database configured
+    http:
+      port: 30080
+      path: /health
+      status: 200
+      contains: uses postgres://payments-db:5432/shop
+  - name: The two pods are ready
+    exec:
+      command: [sh, -c, 'test "$(kubectl get deployment payments --output jsonpath="{.status.updatedReplicas} {.status.readyReplicas} {.spec.replicas}")" = "2 2 2"']
+
+hints:
+  - kubectl get pods shows which pods restart. CrashLoopBackOff is only the wait between two attempts, not the reason.
+  - "`kubectl logs deployment/payments` shows the last thing that the program said before it ended."
+  - "Compare the name in the log with `kubectl get configmap payments-settings --output yaml`. After you fix it, `kubectl rollout restart deployment/payments` starts new pods."
+
+root_cause:
+  options:
+    missing-setting: The program does not find a setting that it needs
+    out-of-memory: Kubernetes ends the program because it uses too much memory
+    failing-probe: The readiness probe asks for a path that does not exist
+    database-down: The database does not accept connections
+  answer: missing-setting
